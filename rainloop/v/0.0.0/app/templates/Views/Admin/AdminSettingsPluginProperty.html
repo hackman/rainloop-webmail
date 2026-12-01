@@ -26,6 +26,44 @@
 				params: { value: value, label: Label }
 			}"></div>
 		<!-- /ko -->
+		<!-- ko if: 6 === Type -->
+			<div class="domain-list-config">
+				<!-- ko foreach: domainEntries -->
+				<div style="border: 1px solid #ddd; border-radius: 4px; padding: 10px; margin-bottom: 10px; background: #fafafa;">
+					<div style="margin-bottom: 8px;">
+						<b>Domain:</b>
+						<input type="text" autocomplete="off" placeholder="example.com"
+							style="width: 200px; margin-left: 6px; margin-bottom: 0;"
+							data-bind="value: domain" />
+						<a class="btn btn-mini" style="float: right;" data-bind="click: $parent.removeDomainEntry">&#10005; Remove</a>
+						<div style="clear: both;"></div>
+					</div>
+					<!-- ko foreach: fields -->
+					<div style="margin-bottom: 4px; overflow: hidden;">
+						<label style="display: inline-block; width: 140px; text-align: right; padding-right: 10px; line-height: 30px;"
+							data-bind="text: label"></label>
+						<!-- ko if: 0 === type || 1 === type -->
+						<input type="text" autocomplete="off" style="width: 200px; margin-bottom: 0;"
+							data-bind="value: value" />
+						<!-- /ko -->
+						<!-- ko if: 3 === type -->
+						<input type="password" autocomplete="new-password" style="width: 200px; margin-bottom: 0;"
+							data-bind="value: value" />
+						<!-- /ko -->
+						<!-- ko if: 4 === type -->
+						<select style="width: 214px; margin-bottom: 0;"
+							data-bind="options: options, value: value"></select>
+						<!-- /ko -->
+						<!-- ko if: 5 === type -->
+						<input type="checkbox" data-bind="checked: value" />
+						<!-- /ko -->
+					</div>
+					<!-- /ko -->
+				</div>
+				<!-- /ko -->
+				<a class="btn btn-small" data-bind="click: addDomainEntry"><i class="icon-plus"></i> Add Domain</a>
+			</div>
+		<!-- /ko -->
 		<span class="help-block" style="color: #ccc" data-bind="text: Desc, visible: '' !== Desc"></span>
 	</div>
 	<br />

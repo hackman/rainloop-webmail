@@ -10,4 +10,5 @@ class PluginPropertyType
 	const PASSWORD = 3;
 	const SELECTION = 4;
 	const BOOL = 5;
+	const DOMAIN_LIST = 6;
 }
