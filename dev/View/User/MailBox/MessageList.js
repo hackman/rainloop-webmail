@@ -305,6 +305,16 @@ class MessageListMailBoxUserView extends AbstractViewNext {
 	}
 
 	@command(canBeMovedHelper)
+	multyForwardIndividuallyCommand() {
+		if (Settings.capa(Capa.Composer)) {
+			showScreenPopup(require('View/Popup/Compose'), [
+				ComposeType.ForwardIndividually,
+				MessageStore.messageListCheckedOrSelected()
+			]);
+		}
+	}
+
+	@command(canBeMovedHelper)
 	deleteWithoutMoveCommand() {
 		if (Settings.capa(Capa.DangerousActions)) {
 			getApp().deleteMessagesFromFolder(

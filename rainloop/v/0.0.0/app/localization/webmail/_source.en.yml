@@ -72,6 +72,7 @@ en:
     BUTTON_NOT_SPAM: "Not Spam"
     BUTTON_EMPTY_FOLDER: "Clear Folder"
     BUTTON_MULTY_FORWARD: "Forward as attachment(s)"
+    BUTTON_MULTY_FORWARD_INDIVIDUALLY: "Forward individually"
     BUTTON_DELETE_WITHOUT_MOVE: "Delete permanently"
     BUTTON_MORE: "More"
     MENU_SET_SEEN: "Mark as read"

@@ -166,6 +166,7 @@ export const ComposeType = {
 	'ReplyAll': 'replyall',
 	'Forward': 'forward',
 	'ForwardAsAttachment': 'forward-as-attachment',
+	'ForwardIndividually': 'forward-individually',
 	'Draft': 'draft',
 	'EditAsNew': 'editasnew'
 };

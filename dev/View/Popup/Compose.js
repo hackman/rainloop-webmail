@@ -96,6 +96,12 @@ class ComposePopupView extends AbstractViewNext {
 		this.bFromDraft = false;
 		this.sReferences = '';
 
+		// "Forward individually": list of { message, attachment } to forward as separate emails
+		this.bForwardIndividually = false;
+		this.aForwardIndividuallyList = [];
+		this.iForwardIndividuallyRemaining = 0;
+		this.bForwardIndividuallyError = false;
+
 		this.sLastFocusedField = 'to';
 
 		this.resizerTrigger = _.bind(this.resizerTrigger, this);
@@ -309,6 +315,7 @@ class ComposePopupView extends AbstractViewNext {
 		this.canBeSentOrSaved = ko.computed(() => !this.sending() && !this.saving());
 
 		this.sendMessageResponse = _.bind(this.sendMessageResponse, this);
+		this.sendForwardIndividuallyResponse = _.bind(this.sendForwardIndividuallyResponse, this);
 		this.saveMessageResponse = _.bind(this.saveMessageResponse, this);
 
 		Events.sub('interval.2m', () => {
@@ -398,6 +405,14 @@ class ComposePopupView extends AbstractViewNext {
 
 			if ('' === sSentFolder) {
 				showScreenPopup(require('View/Popup/FolderSystem'), [SetSystemFoldersNotification.Sent]);
+			} else if (this.bForwardIndividually) {
+				this.sendError(false);
+				this.sending(true);
+
+				sSentFolder = UNUSED_OPTION_VALUE === sSentFolder ? '' : sSentFolder;
+				setFolderHash(sSentFolder, '');
+
+				this.sendForwardIndividually(sSentFolder, sTo);
 			} else {
 				this.sendError(false);
 				this.sending(true);
@@ -691,6 +706,108 @@ class ComposePopupView extends AbstractViewNext {
 		this.reloadDraftFolder();
 	}
 
+	/**
+	 * Forwards each selected message as a separate outgoing email.
+	 * If the subject field is empty, the subject of each forwarded message is
+	 * copied as the subject of its own outgoing email. Any text entered in the
+	 * compose screen is included in every forwarded email.
+	 *
+	 * @param {string} sSentFolder
+	 * @param {string} sTo
+	 */
+	sendForwardIndividually(sSentFolder, sTo) {
+		const list = this.aForwardIndividuallyList || [],
+			sCc = this.cc(),
+			sBcc = this.bcc(),
+			sReplyTo = this.replyTo(),
+			sUserSubject = trim(this.subject()),
+			bHtml = this.oEditor ? this.oEditor.isHtml() : false,
+			sBody = this.oEditor ? this.oEditor.getData(true) : '';
+
+		// Each forwarded message is attached as an .eml file that must finish
+		// uploading before we can send it.
+		const bNotReady = _.some(list, (item) => !item.attachment || '' === item.attachment.tempName());
+		if (0 === list.length || bNotReady) {
+			this.sending(false);
+			this.attachmentsInProcessError(true);
+			this.attachmentsPlace(true);
+			return;
+		}
+
+		this.bForwardIndividuallyError = false;
+		this.iForwardIndividuallyRemaining = list.length;
+
+		_.each(list, (item) => {
+			const message = item.message,
+				attachment = item.attachment,
+				// If the Subject field is empty, copy the subject of this forwarded message.
+				sSubject = '' !== sUserSubject ? sUserSubject : trim(message.subject()),
+				oAttachments = {},
+				aDraftInfo = ['forward', message.uid, message.folderFullNameRaw];
+
+			oAttachments[attachment.tempName()] = [
+				attachment.fileName(),
+				attachment.isInline ? '1' : '0',
+				attachment.CID,
+				attachment.contentLocation
+			];
+
+			// Mark the original message as forwarded.
+			const flagsCache = getMessageFlagsFromCache(message.folderFullNameRaw, message.uid);
+			if (flagsCache) {
+				flagsCache[3] = true;
+				setMessageFlagsToCache(message.folderFullNameRaw, message.uid, flagsCache);
+				setFolderHash(message.folderFullNameRaw, '');
+			}
+
+			Remote.sendMessage(
+				this.sendForwardIndividuallyResponse,
+				this.currentIdentity() ? this.currentIdentity().id() : '',
+				'',
+				'',
+				sSentFolder,
+				sTo,
+				sCc,
+				sBcc,
+				sReplyTo,
+				sSubject,
+				bHtml,
+				sBody,
+				oAttachments,
+				aDraftInfo,
+				message.sMessageId,
+				trim(message.sMessageId + ' ' + message.sReferences),
+				this.requestDsn(),
+				this.requestReadReceipt(),
+				this.markAsImportant()
+			);
+		});
+
+		getApp().reloadFlagsCurrentMessageListAndMessageFromCache();
+	}
+
+	sendForwardIndividuallyResponse(statusResult, data) {
+		if (!(StorageResultType.Success === statusResult && data && data.Result)) {
+			this.bForwardIndividuallyError = true;
+		}
+
+		this.iForwardIndividuallyRemaining -= 1;
+		if (0 < this.iForwardIndividuallyRemaining) {
+			return;
+		}
+
+		this.sending(false);
+
+		if (this.bForwardIndividuallyError) {
+			this.sendError(true);
+			this.sendErrorDesc(getNotification(Notification.CantSendMessage));
+		} else if (this.modalVisibility()) {
+			delegateRun(this, 'closeCommand');
+		}
+
+		this.reloadDraftFolder();
+	}
+
 	saveMessageResponse(statusResult, oData) {
 		let result = false;
 
@@ -951,6 +1068,15 @@ class ComposePopupView extends AbstractViewNext {
 					: null;
 		}
 
+		// "Forward individually" always sends each selected message as a separate email,
+		// so treat it as a list even when a single message is selected.
+		if (ComposeType.ForwardIndividually === lineComposeType) {
+			if (!isArray(oMessageOrArray)) {
+				oMessageOrArray = message ? [message] : [];
+			}
+			message = null;
+		}
+
 		this.oLastMessage = message;
 
 		if (null !== mEmail) {
@@ -1150,8 +1276,16 @@ class ComposePopupView extends AbstractViewNext {
 				this.setFocusInPopup();
 			});
 		} else if (isNonEmptyArray(oMessageOrArray)) {
+			if (ComposeType.ForwardIndividually === lineComposeType) {
+				this.bForwardIndividually = true;
+				this.aForwardIndividuallyList = [];
+			}
+
 			_.each(oMessageOrArray, (item) => {
-				this.addMessageAsAttachment(item);
+				const attachment = this.addMessageAsAttachment(item);
+				if (this.bForwardIndividually && item && attachment) {
+					this.aForwardIndividuallyList.push({ message: item, attachment });
+				}
 			});
 
 			this.editor((editor) => {
@@ -1603,11 +1737,12 @@ class ComposePopupView extends AbstractViewNext {
 	 * @param {MessageModel} message
 	 */
 	addMessageAsAttachment(message) {
+		let attachment = null;
 		if (message) {
 			let temp = message.subject();
 			temp = '.eml' === temp.substr(-4).toLowerCase() ? temp : temp + '.eml';
 
-			const attachment = new ComposeAttachmentModel(message.requestHash, temp, message.size());
+			attachment = new ComposeAttachmentModel(message.requestHash, temp, message.size());
 
 			attachment.fromMessage = true;
 			attachment.cancel = this.cancelAttachmentHelper(message.requestHash);
@@ -1618,6 +1753,8 @@ class ComposePopupView extends AbstractViewNext {
 
 			this.attachments.push(attachment);
 		}
+
+		return attachment;
 	}
 
 	/**
@@ -1828,6 +1965,11 @@ class ComposePopupView extends AbstractViewNext {
 		this.sInReplyTo = '';
 		this.bFromDraft = false;
 		this.sReferences = '';
+
+		this.bForwardIndividually = false;
+		this.aForwardIndividuallyList = [];
+		this.iForwardIndividuallyRemaining = 0;
+		this.bForwardIndividuallyError = false;
 
 		this.sendError(false);
 		this.sendSuccessButSaveError(false);

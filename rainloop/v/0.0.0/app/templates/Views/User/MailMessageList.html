@@ -130,6 +130,13 @@
 								<span class="i18n" data-i18n="MESSAGE_LIST/BUTTON_MULTY_FORWARD"></span>
 							</a>
 						</li>
+						<li class="e-item" role="presentation" data-bind="visible: allowComposer, command: multyForwardIndividuallyCommand">
+							<a class="e-link menuitem" href="#" tabindex="-1">
+								<i class="icon-forward"></i>
+								&nbsp;&nbsp;
+								<span class="i18n" data-i18n="MESSAGE_LIST/BUTTON_MULTY_FORWARD_INDIVIDUALLY"></span>
+							</a>
+						</li>
 						<li class="divider" role="presentation" data-bind="visible: allowDangerousActions"></li>
 						<li class="e-item" role="presentation" data-bind="visible: allowDangerousActions, command: deleteWithoutMoveCommand">
 							<a class="e-link menuitem" href="#" tabindex="-1">
